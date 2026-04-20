@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Escape Room: Το Κάστρο των Εξισώσεων</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=MedievalSharp&family=Cinzel:wght@700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap');
+
+:root {
+  --gold: #c9963a;
+  --gold-light: #e8b84b;
+  --amber: #f0c060;
+  --dark: #0d0a07;
+  --cream: #f5edd8;
+  --smoke: #8a7a65;
+  --success: #4a9e6b;
+  --error: #c04040;
+  --glow: rgba(201,150,58,0.5);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #0a0806;
+  font-family: 'Crimson Text', serif;
+  color: var(--cream);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-x: hidden;
+}
+
+/* ========== INTRO ========== */
+#intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  text-align: center;
+  padding: 40px 24px;
+  background: radial-gradient(ellipse at center, #1a1008 0%, #0a0806 70%);
+}
+#intro h1 {
+  font-family: 'Cinzel', serif;
+  font-size: clamp(28px, 7vw, 56px);
+  color: var(--gold-light);
+  text-shadow: 0 0 40px var(--glow);
+  margin-bottom: 10px;
+  line-height: 1.1;
+}
+#intro .sub {
+  font-size: 17px;
+  color: var(--smoke);
+  font-style: italic;
+  margin-bottom: 32px;
+}
+#intro .story {
+  max-width: 580px;
+  font-size: 17px;
+  line-height: 1.8;
+  color: #c8b89a;
+  margin-bottom: 36px;
+  border: 1px solid rgba(201,150,58,0.2);
+  padding: 24px 28px;
+  background: rgba(0,0,0,0.3);
+}
+#intro .story strong { color: var(--amber); }
+
+.btn {
+  font-family: 'Cinzel', serif;
+  font-size: 14px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  padding: 14px 40px;
+  border: 1px solid var(--gold);
+  background: transparent;
+  color: var(--gold-light);
+  cursor: pointer;
+  transition: all 0.3s;
+  position: relative;
+  overflow: hidden;
+}
+.btn::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: var(--gold);
+  transform: translateX(-101%);
+  transition: transform 0.3s;
+  z-index: -1;
+}
+.btn:hover { color: #1a0e00; box-shadow: 0 0 30px var(--glow); }
+.btn:hover::before { transform: translateX(0); }
+
+/* ========== GAME WRAPPER ========== */
+#game { display: none; width: 100%; max-width: 900px; padding: 16px 12px 40px; }
+
+/* Top bar */
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 8px 16px;
+  border: 1px solid rgba(201,150,58,0.2);
+  background: rgba(0,0,0,0.4);
+}
+.topbar-title {
+  font-family: 'Cinzel', serif;
+  font-size: 13px;
+  letter-spacing: 3px;
+  color: var(--gold);
+}
+.topbar-right { display: flex; gap: 20px; align-items: center; }
+.timer-txt, .hints-txt {
+  font-family: 'Cinzel', serif;
+  font-size: 12px;
+  color: var(--smoke);
+  letter-spacing: 1px;
+}
+.timer-txt.urgent { color: #e07070; animation: blink 1s step-end infinite; }
+@keyframes blink { 50% { opacity: 0.3; } }
+
+/* Progress dots */
+.dots-row {
+  display: flex; gap: 10px; justify-content: center; margin-bottom: 14px;
+}
+.dot {
+  width: 12px; height: 12px; border-radius: 50%;
+  border: 1px solid rgba(201,150,58,0.3);
+  background: rgba(255,255,255,0.05);
+  transition: all 0.4s;
+  position: relative;
+}
+.dot.solved { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 8px var(--glow); }
+.dot.current { border-color: var(--gold); box-shadow: 0 0 6px var(--glow); }
+.dot .dot-label {
+  position: absolute;
+  bottom: -18px; left: 50%;
+  transform: translateX(-50%);
+  font-size: 9px;
+  color: var(--smoke);
+  white-space: nowrap;
+  font-family: 'Cinzel', serif;
+  letter-spacing: 1px;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.dot.current .dot-label, .dot.solved .dot-label { opacity: 1; }
+
+/* ========== ROOM SVG ========== */
+.room-wrap {
+  position: relative;
+  width: 100%;
+  cursor: default;
+  border: 2px solid rgba(201,150,58,0.25);
+  box-shadow: 0 0 60px rgba(0,0,0,0.8), inset 0 0 40px rgba(0,0,0,0.5);
+}
+.room-wrap svg { display: block; width: 100%; height: auto; }
+
+/* Hotspot overlays */
+.hotspot {
+  position: absolute;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: all 0.2s;
+  z-index: 10;
+}
+.hotspot:hover .hotspot-glow { opacity: 1; }
+.hotspot-glow {
+  position: absolute; inset: -4px;
+  border: 2px solid var(--gold);
+  border-radius: 6px;
+  box-shadow: 0 0 16px var(--glow), inset 0 0 10px rgba(201,150,58,0.1);
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.hotspot.solved-hs { pointer-events: none; }
+.hotspot.solved-hs .solved-badge {
+  display: flex;
+}
+.solved-badge {
+  display: none;
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  background: rgba(74,158,107,0.35);
+  border-radius: 4px;
+  font-size: 22px;
+}
+
+/* Tooltip */
+.tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(10,8,6,0.95);
+  border: 1px solid rgba(201,150,58,0.4);
+  color: var(--cream);
+  font-family: 'Crimson Text', serif;
+  font-size: 13px;
+  padding: 5px 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+  border-radius: 2px;
+}
+.hotspot:hover .tooltip { opacity: 1; }
+
+/* ========== MODAL ========== */
+.modal-bg {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.85);
+  z-index: 100;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: fadeIn 0.3s ease;
+}
+.modal-bg.open { display: flex; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.modal {
+  background: #12100c;
+  border: 1px solid rgba(201,150,58,0.4);
+  max-width: 480px;
+  width: 100%;
+  padding: 36px 32px;
+  position: relative;
+  animation: slideUp 0.3s ease;
+  box-shadow: 0 0 80px rgba(0,0,0,0.9);
+}
+@keyframes slideUp {
+  from { transform: translateY(30px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.modal-close {
+  position: absolute; top: 12px; right: 16px;
+  background: none; border: none;
+  color: var(--smoke); font-size: 22px;
+  cursor: pointer; line-height: 1;
+  transition: color 0.2s;
+}
+.modal-close:hover { color: var(--cream); }
+
+.modal-icon { font-size: 44px; text-align: center; margin-bottom: 12px; }
+.modal-room-num {
+  font-family: 'Cinzel', serif;
+  font-size: 10px;
+  letter-spacing: 4px;
+  color: var(--gold);
+  opacity: 0.7;
+  text-align: center;
+  margin-bottom: 4px;
+}
+.modal-room-name {
+  font-family: 'Cinzel', serif;
+  font-size: 20px;
+  color: var(--gold-light);
+  text-align: center;
+  text-shadow: 0 0 20px var(--glow);
+  margin-bottom: 16px;
+}
+.modal-story {
+  font-size: 15px;
+  color: #a09080;
+  font-style: italic;
+  line-height: 1.7;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(201,150,58,0.15);
+}
+.modal-puzzle-label {
+  font-family: 'Cinzel', serif;
+  font-size: 10px;
+  letter-spacing: 4px;
+  color: var(--smoke);
+  text-align: center;
+  margin-bottom: 12px;
+}
+.modal-equation {
+  font-family: 'Cinzel', serif;
+  font-size: clamp(26px, 6vw, 38px);
+  color: var(--amber);
+  text-align: center;
+  text-shadow: 0 0 20px rgba(240,192,96,0.4);
+  letter-spacing: 2px;
+  margin-bottom: 20px;
+  background: rgba(0,0,0,0.3);
+  padding: 16px;
+  border: 1px solid rgba(201,150,58,0.15);
+}
+.input-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.input-label {
+  font-family: 'Cinzel', serif;
+  font-size: 16px;
+  color: var(--smoke);
+}
+.ans-input {
+  width: 100px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(201,150,58,0.4);
+  padding: 10px;
+  font-family: 'Cinzel', serif;
+  font-size: 22px;
+  color: var(--cream);
+  text-align: center;
+  outline: none;
+  transition: all 0.3s;
+  border-radius: 2px;
+}
+.ans-input:focus { border-color: var(--gold); box-shadow: 0 0 14px var(--glow); }
+.ans-input.correct { border-color: var(--success); color: #7fdd9f; box-shadow: 0 0 14px rgba(74,158,107,0.4); }
+.ans-input.wrong { border-color: var(--error); animation: shake 0.4s ease; }
+@keyframes shake {
+  0%,100% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
+.modal-feedback {
+  min-height: 26px;
+  text-align: center;
+  font-size: 15px;
+  margin-bottom: 10px;
+  transition: all 0.3s;
+}
+.modal-feedback.ok { color: #7fdd9f; }
+.modal-feedback.no { color: #e07070; }
+
+.hint-wrap { text-align: center; margin-top: 8px; }
+.hint-btn {
+  background: none;
+  border: 1px solid rgba(201,150,58,0.2);
+  color: var(--smoke);
+  font-family: 'Crimson Text', serif;
+  font-size: 13px;
+  padding: 5px 14px;
+  cursor: pointer;
+  border-radius: 2px;
+  transition: all 0.3s;
+}
+.hint-btn:hover { border-color: var(--gold); color: var(--gold); }
+.hint-text {
+  display: none;
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--smoke);
+  font-style: italic;
+  line-height: 1.6;
+  padding: 10px 14px;
+  background: rgba(201,150,58,0.06);
+  border-left: 2px solid var(--gold);
+  text-align: left;
+}
+
+.digit-reveal {
+  display: none;
+  text-align: center;
+  margin-top: 16px;
+  padding: 14px;
+  background: rgba(74,158,107,0.1);
+  border: 1px solid rgba(74,158,107,0.3);
+}
+.digit-reveal p { font-size: 14px; color: #a0c0a0; margin-bottom: 6px; }
+.digit-big {
+  font-family: 'Cinzel', serif;
+  font-size: 40px;
+  color: var(--gold-light);
+  text-shadow: 0 0 30px var(--glow);
+}
+.continue-btn-wrap { text-align: center; margin-top: 16px; display: none; }
+
+/* ========== CODE SCREEN ========== */
+#code-screen {
+  display: none;
+  text-align: center;
+  padding: 50px 20px;
+  max-width: 500px;
+  margin: 0 auto;
+}
+#code-screen h2 {
+  font-family: 'Cinzel', serif;
+  font-size: 28px;
+  color: var(--gold-light);
+  margin-bottom: 16px;
+  text-shadow: 0 0 30px var(--glow);
+}
+.digits-collected {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 24px 0;
+}
+.digit-box {
+  width: 52px; height: 64px;
+  border: 1px solid rgba(201,150,58,0.4);
+  background: rgba(0,0,0,0.4);
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Cinzel', serif;
+  font-size: 28px;
+  color: var(--gold-light);
+  text-shadow: 0 0 10px var(--glow);
+  transition: all 0.5s;
+}
+.digit-box.empty { color: rgba(201,150,58,0.2); }
+.lock-wrap { margin: 10px auto 20px; max-width: 320px; }
+.lock-wrap p { font-size: 15px; color: #a09080; margin-bottom: 12px; font-style: italic; }
+.lock-input {
+  width: 100%;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(201,150,58,0.4);
+  padding: 12px;
+  font-family: 'Cinzel', serif;
+  font-size: 26px;
+  color: var(--cream);
+  text-align: center;
+  letter-spacing: 10px;
+  outline: none;
+  transition: all 0.3s;
+  margin-bottom: 10px;
+}
+.lock-input:focus { border-color: var(--gold); box-shadow: 0 0 20px var(--glow); }
+.lock-feedback { min-height: 24px; font-size: 15px; }
+.lock-feedback.ok { color: #7fdd9f; }
+.lock-feedback.no { color: #e07070; }
+
+/* ========== VICTORY ========== */
+#victory {
+  display: none;
+  text-align: center;
+  padding: 50px 20px;
+  max-width: 600px;
+  margin: 0 auto;
+}
+.trophy { font-size: 72px; animation: bounce 1s ease infinite alternate; display: block; margin-bottom: 20px; }
+@keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-14px); } }
+#victory h2 {
+  font-family: 'Cinzel', serif;
+  font-size: clamp(24px, 6vw, 42px);
+  color: var(--gold-light);
+  text-shadow: 0 0 40px var(--glow);
+  margin-bottom: 16px;
+}
+.v-story { font-size: 17px; color: #c0b090; line-height: 1.75; font-style: italic; max-width: 520px; margin: 0 auto 30px; }
+.score-box {
+  display: inline-block;
+  border: 1px solid var(--gold);
+  padding: 18px 40px;
+  margin-bottom: 30px;
+}
+.score-lbl { font-family: 'Cinzel', serif; font-size: 10px; letter-spacing: 4px; color: var(--smoke); margin-bottom: 6px; }
+.score-val { font-family: 'Cinzel', serif; font-size: 36px; color: var(--gold-light); }
+.summary { margin: 20px 0 30px; text-align: left; }
+.summary h3 { font-family: 'Cinzel', serif; font-size: 13px; letter-spacing: 3px; color: var(--gold); text-align: center; margin-bottom: 14px; }
+.sum-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,0.05);
+  font-size: 14px; color: #a09080;
+}
+.sum-row:last-child { border-bottom: none; }
+.sum-eq { flex: 1; color: var(--amber); font-family: 'Cinzel', serif; font-size: 13px; }
+.sum-ans { color: #7fdd9f; font-family: 'Cinzel', serif; }
+.sum-type { font-size: 12px; color: var(--smoke); }
+.sum-digit { width: 28px; height: 28px; border: 1px solid var(--gold); display: flex; align-items: center; justify-content: center; font-family: 'Cinzel', serif; font-size: 14px; color: var(--gold-light); flex-shrink: 0; }
+
+footer {
+  text-align: center;
+  padding: 20px;
+  font-size: 12px;
+  color: rgba(138,122,101,0.5);
+  letter-spacing: 1px;
+  border-top: 1px solid rgba(201,150,58,0.08);
+  width: 100%;
+  margin-top: 20px;
+}
+
+/* Particle */
+.particle {
+  position: fixed; pointer-events: none; z-index: 200;
+  font-size: 20px;
+  animation: pfx 1s ease forwards;
+}
+@keyframes pfx {
+  0% { transform: translate(0,0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--dx),var(--dy)) scale(0); opacity: 0; }
+}
+
+/* Flicker on torches */
+@keyframes flicker {
+  0%,100% { opacity: 1; }
+  50% { opacity: 0.7; }
+  75% { opacity: 0.9; }
+}
+.torch-flame { animation: flicker 1.2s ease-in-out infinite; transform-origin: center bottom; }
+</style>
+</head>
+<body>
+
+<!-- ========== INTRO ========== -->
+<div id="intro">
+  <h1>🏰 Το Κάστρο<br>των Εξισώσεων</h1>
+  <div class="sub">Point & Click Escape Room · Μαθηματικά Στ΄ Δημοτικού</div>
+  <div class="story">
+    <p>Βρίσκεσαι παγιδευμένος μέσα σε ένα αρχαίο κάστρο. Ο μάγος <strong>Αλγόριθμος</strong> έκρυψε τα κλειδιά της εξόδου μέσα σε πέντε μυστικά αντικείμενα του δωματίου.</p>
+    <p><strong>Κάνε κλικ</strong> σε κάθε αντικείμενο που λάμπει, λύσε την εξίσωση και μάζεψε τα <strong>5 μυστικά ψηφία</strong> για να ανοίξεις την πύλη της απόδρασης!</p>
+  </div>
+  <button class="btn" onclick="startGame()">⚔ Ξεκίνα</button>
+</div>
+
+<!-- ========== GAME ========== -->
+<div id="game">
+  <div class="topbar">
+    <div class="topbar-title">🏰 ΕΞΙΣΩΣΕΙΣ ΤΟΥ ΚΑΣΤΡΟΥ</div>
+    <div class="topbar-right">
+      <div class="timer-txt" id="timer">⏱ 00:00</div>
+      <div class="hints-txt" id="hints-count">💡 0</div>
+    </div>
+  </div>
+
+  <div class="dots-row" id="dots-row"></div>
+
+  <!-- THE ROOM -->
+  <div class="room-wrap" id="room-wrap">
+    <!-- SVG Castle Room -->
+    <svg viewBox="0 0 900 540" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <!-- Stone wall pattern -->
+        <pattern id="stone" x="0" y="0" width="90" height="45" patternUnits="userSpaceOnUse">
+          <rect width="90" height="45" fill="#2a2018"/>
+          <rect x="1" y="1" width="87" height="21" rx="1" fill="#2e2419" stroke="#1a1208" stroke-width="1"/>
+          <rect x="46" y="24" width="42" height="19" rx="1" fill="#2e2419" stroke="#1a1208" stroke-width="1"/>
+          <rect x="1" y="24" width="42" height="19" rx="1" fill="#2c2217" stroke="#1a1208" stroke-width="1"/>
+        </pattern>
+        <!-- Floor pattern -->
+        <pattern id="floor" x="0" y="0" width="60" height="60" patternUnits="userSpaceOnUse">
+          <rect width="60" height="60" fill="#1e1610"/>
+          <rect x="1" y="1" width="57" height="57" fill="#221a0e" stroke="#161008" stroke-width="1"/>
+        </pattern>
+        <!-- Torch glow -->
+        <radialGradient id="torchGlow1" cx="50%" cy="80%" r="50%">
+          <stop offset="0%" stop-color="#ff9020" stop-opacity="0.6"/>
+          <stop offset="100%" stop-color="#ff9020" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="torchGlow2" cx="50%" cy="80%" r="50%">
+          <stop offset="0%" stop-color="#ff9020" stop-opacity="0.5"/>
+          <stop offset="100%" stop-color="#ff9020" stop-opacity="0"/>
+        </radialGradient>
+        <!-- Window light -->
+        <radialGradient id="winLight" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#c8a060" stop-opacity="0.4"/>
+          <stop offset="100%" stop-color="#c8a060" stop-opacity="0"/>
+        </radialGradient>
+        <!-- Chest glow -->
+        <radialGradient id="chestGlow" cx="50%" cy="100%" r="60%">
+          <stop offset="0%" stop-color="#c9963a" stop-opacity="0.3"/>
+          <stop offset="100%" stop-color="#c9963a" stop-opacity="0"/>
+        </radialGradient>
+        <filter id="blur4">
+          <feGaussianBlur stdDeviation="4"/>
+        </filter>
+        <filter id="blur8">
+          <feGaussianBlur stdDeviation="8"/>
+        </filter>
+      </defs>
+
+      <!-- BACK WALL -->
+      <rect width="900" height="540" fill="url(#stone)"/>
+
+      <!-- Ambient dark vignette -->
+      <radialGradient id="vignette" cx="50%" cy="45%" r="70%">
+        <stop offset="0%" stop-color="transparent"/>
+        <stop offset="100%" stop-color="rgba(0,0,0,0.65)"/>
+      </radialGradient>
+      <rect width="900" height="540" fill="url(#vignette)"/>
+
+      <!-- FLOOR -->
+      <rect x="0" y="420" width="900" height="120" fill="url(#floor)"/>
+      <!-- floor shadow -->
+      <rect x="0" y="418" width="900" height="8" fill="rgba(0,0,0,0.5)"/>
+
+      <!-- LEFT TORCH glow -->
+      <ellipse cx="95" cy="160" rx="70" ry="90" fill="url(#torchGlow1)" filter="url(#blur8)"/>
+      <!-- RIGHT TORCH glow -->
+      <ellipse cx="805" cy="160" rx="70" ry="90" fill="url(#torchGlow2)" filter="url(#blur8)"/>
+
+      <!-- WINDOW CENTER -->
+      <rect x="370" y="40" width="160" height="220" rx="80" fill="#0a1520" stroke="#3a2e1e" stroke-width="4"/>
+      <!-- window glow -->
+      <ellipse cx="450" cy="150" rx="100" ry="130" fill="url(#winLight)" filter="url(#blur8)"/>
+      <!-- window cross -->
+      <line x1="450" y1="40" x2="450" y2="260" stroke="#3a2e1e" stroke-width="5"/>
+      <line x1="370" y1="150" x2="530" y2="150" stroke="#3a2e1e" stroke-width="5"/>
+      <!-- moon through window -->
+      <circle cx="430" cy="100" r="28" fill="#d4d0c8" opacity="0.6"/>
+      <circle cx="445" cy="92" r="22" fill="#0a1520" opacity="0.9"/>
+      <!-- stars -->
+      <circle cx="485" cy="70" r="2" fill="white" opacity="0.7"/>
+      <circle cx="500" cy="110" r="1.5" fill="white" opacity="0.6"/>
+      <circle cx="410" cy="130" r="1.5" fill="white" opacity="0.5"/>
+      <circle cx="490" cy="200" r="2" fill="white" opacity="0.6"/>
+      <circle cx="415" cy="190" r="1.5" fill="white" opacity="0.5"/>
+
+      <!-- LEFT WALL SHADOW -->
+      <rect x="0" y="0" width="60" height="540" fill="rgba(0,0,0,0.3)"/>
+      <!-- RIGHT WALL SHADOW -->
+      <rect x="840" y="0" width="60" height="540" fill="rgba(0,0,0,0.3)"/>
+
+      <!-- ===== TORCH LEFT ===== -->
+      <g transform="translate(75,100)">
+        <!-- bracket -->
+        <rect x="8" y="30" width="20" height="5" rx="2" fill="#5a4020"/>
+        <rect x="14" y="10" width="8" height="25" rx="2" fill="#6a4a25"/>
+        <!-- fire glow -->
+        <ellipse cx="18" cy="8" rx="18" ry="22" fill="#ff8010" opacity="0.2" filter="url(#blur4)"/>
+        <!-- flames -->
+        <g class="torch-flame">
+          <ellipse cx="18" cy="6" rx="8" ry="12" fill="#ff6010" opacity="0.9"/>
+          <ellipse cx="14" cy="4" rx="5" ry="9" fill="#ffaa20" opacity="0.8"/>
+          <ellipse cx="22" cy="5" rx="4" ry="7" fill="#ffcc40" opacity="0.7"/>
+          <ellipse cx="18" cy="2" rx="3" ry="5" fill="#ffe080" opacity="0.9"/>
+        </g>
+      </g>
+
+      <!-- ===== TORCH RIGHT ===== -->
+      <g transform="translate(789,100)">
+        <rect x="8" y="30" width="20" height="5" rx="2" fill="#5a4020"/>
+        <rect x="14" y="10" width="8" height="25" rx="2" fill="#6a4a25"/>
+        <ellipse cx="18" cy="8" rx="18" ry="22" fill="#ff8010" opacity="0.2" filter="url(#blur4)"/>
+        <g class="torch-flame">
+          <ellipse cx="18" cy="6" rx="8" ry="12" fill="#ff6010" opacity="0.9"/>
+          <ellipse cx="14" cy="4" rx="5" ry="9" fill="#ffaa20" opacity="0.8"/>
+          <ellipse cx="22" cy="5" rx="4" ry="7" fill="#ffcc40" opacity="0.7"/>
+          <ellipse cx="18" cy="2" rx="3" ry="5" fill="#ffe080" opacity="0.9"/>
+        </g>
+      </g>
+
+      <!-- ===== DOOR (center-left) ===== -->
+      <g transform="translate(130,210)">
+        <!-- door frame -->
+        <rect x="-6" y="-6" width="152" height="226" rx="4" fill="#3a2810"/>
+        <!-- door -->
+        <rect x="0" y="0" width="140" height="214" rx="2" fill="#4a3418"/>
+        <!-- door arch top -->
+        <rect x="0" y="0" width="140" height="30" rx="14" fill="#4a3418"/>
+        <!-- door panels -->
+        <rect x="12" y="16" width="50" height="70" rx="2" fill="#3e2c14" stroke="#2e1e0a" stroke-width="1"/>
+        <rect x="76" y="16" width="50" height="70" rx="2" fill="#3e2c14" stroke="#2e1e0a" stroke-width="1"/>
+        <rect x="12" y="100" width="114" height="100" rx="2" fill="#3e2c14" stroke="#2e1e0a" stroke-width="1"/>
+        <!-- iron bands -->
+        <rect x="0" y="60" width="140" height="6" fill="#2a1e08" opacity="0.8"/>
+        <rect x="0" y="95" width="140" height="6" fill="#2a1e08" opacity="0.8"/>
+        <!-- handle -->
+        <circle cx="112" cy="107" r="6" fill="#8a6020"/>
+        <circle cx="112" cy="107" r="4" fill="#b08030"/>
+        <!-- keyhole -->
+        <circle cx="70" cy="107" r="5" fill="#1a1008"/>
+        <rect x="67" y="107" width="6" height="8" fill="#1a1008"/>
+        <!-- IRON LOCK BAR - it's locked! -->
+        <rect x="0" y="196" width="140" height="12" rx="3" fill="#5a4020"/>
+        <rect x="44" y="192" width="52" height="20" rx="4" fill="#4a3418" stroke="#8a6020" stroke-width="2"/>
+        <text x="70" y="206" text-anchor="middle" font-size="11" fill="#c9963a" font-family="serif">🔒</text>
+      </g>
+
+      <!-- ===== BOOKSHELF (right) ===== -->
+      <g transform="translate(600,160)">
+        <!-- shelf frame -->
+        <rect x="0" y="0" width="200" height="240" rx="3" fill="#3a2810"/>
+        <rect x="6" y="6" width="188" height="228" rx="2" fill="#2e2010"/>
+        <!-- shelves -->
+        <rect x="6" y="80" width="188" height="8" fill="#3a2810"/>
+        <rect x="6" y="158" width="188" height="8" fill="#3a2810"/>
+        <!-- books row 1 -->
+        <rect x="14" y="16" width="18" height="60" rx="1" fill="#8b2020"/>
+        <rect x="34" y="20" width="14" height="56" rx="1" fill="#20508b"/>
+        <rect x="50" y="14" width="20" height="62" rx="1" fill="#206b20"/>
+        <rect x="72" y="18" width="16" height="58" rx="1" fill="#8b6b20"/>
+        <rect x="90" y="16" width="12" height="60" rx="1" fill="#6b208b"/>
+        <rect x="104" y="20" width="18" height="56" rx="1" fill="#8b4020"/>
+        <rect x="124" y="14" width="14" height="62" rx="1" fill="#208b8b"/>
+        <rect x="140" y="18" width="20" height="58" rx="1" fill="#4a3010"/>
+        <rect x="162" y="16" width="16" height="60" rx="1" fill="#8b2060"/>
+        <!-- gold spines -->
+        <line x1="23" y1="20" x2="23" y2="72" stroke="#c9963a" stroke-width="1" opacity="0.6"/>
+        <line x1="59" y1="18" x2="59" y2="72" stroke="#c9963a" stroke-width="1" opacity="0.5"/>
+        <!-- books row 2 -->
+        <rect x="14" y="92" width="20" height="60" rx="1" fill="#3a6020"/>
+        <rect x="36" y="96" width="16" height="56" rx="1" fill="#8b3a20"/>
+        <rect x="54" y="90" width="18" height="62" rx="1" fill="#20408b"/>
+        <rect x="74" y="94" width="14" height="58" rx="1" fill="#6b6b20"/>
+        <rect x="90" y="92" width="22" height="60" rx="1" fill="#8b2040"/>
+        <rect x="114" y="96" width="16" height="56" rx="1" fill="#204060"/>
+        <rect x="132" y="90" width="20" height="62" rx="1" fill="#403010"/>
+        <rect x="154" y="94" width="18" height="58" rx="1" fill="#608020"/>
+        <!-- skull on shelf (decorative) -->
+        <circle cx="170" cy="144" r="10" fill="#d4c8b0"/>
+        <circle cx="166" cy="147" r="3" fill="#2e2010"/>
+        <circle cx="174" cy="147" r="3" fill="#2e2010"/>
+        <!-- row 3 - scroll & items -->
+        <rect x="14" y="170" width="60" height="52" rx="2" fill="#3a2810"/>
+        <!-- scroll -->
+        <rect x="20" y="174" width="12" height="40" rx="5" fill="#d4c090"/>
+        <rect x="36" y="178" width="8" height="32" rx="3" fill="#c8b080"/>
+        <!-- candle on shelf -->
+        <rect x="90" y="188" width="10" height="28" rx="1" fill="#e8dcc0"/>
+        <ellipse cx="95" cy="188" rx="6" ry="4" fill="#c09060"/>
+        <line x1="95" y1="184" x2="95" y2="178" stroke="#333" stroke-width="1.5"/>
+        <ellipse cx="95" cy="178" rx="4" ry="5" fill="#ff9020" opacity="0.7"/>
+      </g>
+
+      <!-- ===== TREASURE CHEST ===== -->
+      <g transform="translate(50,380)">
+        <!-- glow beneath -->
+        <ellipse cx="75" cy="70" rx="65" ry="15" fill="url(#chestGlow)" filter="url(#blur4)"/>
+        <!-- chest body -->
+        <rect x="10" y="30" width="130" height="70" rx="4" fill="#5a3a10"/>
+        <rect x="10" y="30" width="130" height="70" rx="4" fill="none" stroke="#8a5a20" stroke-width="2"/>
+        <!-- chest lid -->
+        <rect x="10" y="10" width="130" height="28" rx="4" fill="#6a4a18"/>
+        <rect x="10" y="10" width="130" height="28" rx="4" fill="none" stroke="#8a5a20" stroke-width="2"/>
+        <!-- arch of lid -->
+        <rect x="10" y="26" width="130" height="12" rx="0" fill="#5a3a10"/>
+        <!-- gold bands -->
+        <rect x="10" y="40" width="130" height="8" fill="#9a7020" opacity="0.8"/>
+        <rect x="10" y="78" width="130" height="8" fill="#9a7020" opacity="0.8"/>
+        <rect x="65" y="10" width="20" height="100" fill="#9a7020" opacity="0.7"/>
+        <!-- lock -->
+        <rect x="68" y="32" width="24" height="22" rx="3" fill="#7a5010"/>
+        <circle cx="80" cy="37" r="7" fill="none" stroke="#c9963a" stroke-width="3"/>
+        <rect x="76" y="40" width="8" height="10" rx="1" fill="#c9963a"/>
+        <!-- studs -->
+        <circle cx="20" cy="48" r="4" fill="#b08030"/>
+        <circle cx="130" cy="48" r="4" fill="#b08030"/>
+        <circle cx="20" cy="88" r="4" fill="#b08030"/>
+        <circle cx="130" cy="88" r="4" fill="#b08030"/>
+      </g>
+
+      <!-- ===== MAGIC MIRROR ===== -->
+      <g transform="translate(700,270)">
+        <!-- frame -->
+        <ellipse cx="70" cy="90" rx="68" ry="88" fill="#4a3010"/>
+        <ellipse cx="70" cy="90" rx="62" ry="82" fill="#0a1830"/>
+        <ellipse cx="70" cy="90" rx="62" ry="82" fill="none" stroke="#c9963a" stroke-width="3"/>
+        <!-- ornate frame top -->
+        <polygon points="70,2 80,18 90,8 85,24 100,20 90,32 105,34 92,42" fill="#c9963a" opacity="0.8"/>
+        <polygon points="70,2 60,18 50,8 55,24 40,20 50,32 35,34 48,42" fill="#c9963a" opacity="0.8"/>
+        <circle cx="70" cy="8" r="7" fill="#c9963a"/>
+        <!-- mirror surface -->
+        <ellipse cx="70" cy="90" rx="56" ry="76" fill="#060e1a"/>
+        <!-- magical shimmer -->
+        <ellipse cx="70" cy="90" rx="56" ry="76" fill="rgba(100,160,255,0.05)"/>
+        <!-- reflection effect -->
+        <ellipse cx="52" cy="60" rx="16" ry="28" fill="white" opacity="0.04" transform="rotate(-20,52,60)"/>
+        <!-- mysterious face silhouette in mirror -->
+        <circle cx="70" cy="75" r="18" fill="#0d1a2a" stroke="rgba(100,160,255,0.2)" stroke-width="1"/>
+        <circle cx="64" cy="72" r="4" fill="#1a3050"/>
+        <circle cx="76" cy="72" r="4" fill="#1a3050"/>
+        <path d="M 62 84 Q 70 90 78 84" stroke="#1a3050" stroke-width="2" fill="none"/>
+        <!-- magical sparkles -->
+        <circle cx="95" cy="40" r="3" fill="#8080ff" opacity="0.6">
+          <animate attributeName="opacity" values="0.2;0.8;0.2" dur="2s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="45" cy="50" r="2" fill="#80c0ff" opacity="0.5">
+          <animate attributeName="opacity" values="0.1;0.7;0.1" dur="2.5s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="110" cy="100" r="2.5" fill="#c080ff" opacity="0.5">
+          <animate attributeName="opacity" values="0.3;0.9;0.3" dur="1.8s" repeatCount="indefinite"/>
+        </circle>
+      </g>
+
+      <!-- ===== SCROLL on the floor ===== -->
+      <g transform="translate(340,400)">
+        <!-- rolled scroll -->
+        <rect x="0" y="16" width="120" height="60" rx="4" fill="#d4c090"/>
+        <rect x="0" y="16" width="120" height="60" rx="4" fill="none" stroke="#a08040" stroke-width="1.5"/>
+        <!-- scroll rolls -->
+        <ellipse cx="0" cy="46" rx="12" ry="30" fill="#c8b080"/>
+        <ellipse cx="120" cy="46" rx="12" ry="30" fill="#c8b080"/>
+        <ellipse cx="0" cy="46" rx="8" ry="26" fill="#d4c090"/>
+        <ellipse cx="120" cy="46" rx="8" ry="26" fill="#d4c090"/>
+        <!-- text lines on scroll -->
+        <line x1="16" y1="28" x2="104" y2="28" stroke="#8a6020" stroke-width="1.5" opacity="0.6"/>
+        <line x1="16" y1="36" x2="104" y2="36" stroke="#8a6020" stroke-width="1.5" opacity="0.6"/>
+        <line x1="16" y1="44" x2="104" y2="44" stroke="#8a6020" stroke-width="1.5" opacity="0.6"/>
+        <line x1="16" y1="52" x2="104" y2="52" stroke="#8a6020" stroke-width="1.5" opacity="0.6"/>
+        <line x1="16" y1="60" x2="104" y2="60" stroke="#8a6020" stroke-width="1.5" opacity="0.6"/>
+        <!-- seal -->
+        <circle cx="60" cy="46" r="14" fill="#8b2020" opacity="0.9"/>
+        <text x="60" y="50" text-anchor="middle" font-size="14" fill="#f0d060">✦</text>
+      </g>
+
+      <!-- ===== CAULDRON ===== -->
+      <g transform="translate(480,390)">
+        <!-- smoke -->
+        <ellipse cx="55" cy="10" rx="12" ry="8" fill="#4a6a8a" opacity="0.2">
+          <animate attributeName="cy" values="10;-10;10" dur="3s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" values="0.2;0;0.2" dur="3s" repeatCount="indefinite"/>
+        </ellipse>
+        <ellipse cx="45" cy="5" rx="8" ry="6" fill="#5a7a9a" opacity="0.15">
+          <animate attributeName="cy" values="5;-15;5" dur="2.5s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" values="0.15;0;0.15" dur="2.5s" repeatCount="indefinite"/>
+        </ellipse>
+        <!-- cauldron -->
+        <path d="M 10 50 Q 5 90 55 95 Q 105 90 100 50 Z" fill="#1a1a1a"/>
+        <path d="M 10 50 Q 5 90 55 95 Q 105 90 100 50 Z" fill="none" stroke="#3a3a3a" stroke-width="2"/>
+        <!-- rim -->
+        <ellipse cx="55" cy="50" rx="45" ry="14" fill="#252525"/>
+        <ellipse cx="55" cy="50" rx="45" ry="14" fill="none" stroke="#3a3a3a" stroke-width="2"/>
+        <!-- bubbling liquid -->
+        <ellipse cx="55" cy="50" rx="38" ry="10" fill="#1a4a2a"/>
+        <circle cx="45" cy="50" r="4" fill="#2a6a3a" opacity="0.8">
+          <animate attributeName="r" values="4;6;4" dur="1.5s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="62" cy="48" r="3" fill="#3a8a4a" opacity="0.8">
+          <animate attributeName="r" values="3;5;3" dur="2s" repeatCount="indefinite"/>
+        </circle>
+        <!-- legs -->
+        <rect x="20" y="90" width="8" height="20" rx="2" fill="#1a1a1a"/>
+        <rect x="50" y="92" width="8" height="18" rx="2" fill="#1a1a1a"/>
+        <rect x="80" y="90" width="8" height="20" rx="2" fill="#1a1a1a"/>
+        <!-- handles -->
+        <path d="M 10 60 Q -5 55 5 45 Q 10 40 15 48" fill="none" stroke="#3a3a3a" stroke-width="5" stroke-linecap="round"/>
+        <path d="M 100 60 Q 115 55 105 45 Q 100 40 95 48" fill="none" stroke="#3a3a3a" stroke-width="5" stroke-linecap="round"/>
+      </g>
+
+      <!-- Overall warm glow overlay from torches -->
+      <rect x="0" y="0" width="900" height="540" fill="rgba(60,30,0,0.15)"/>
+
+    </svg>
+
+    <!-- ===== HOTSPOTS ===== -->
+    <!-- 1: Chest -->
+    <div class="hotspot" id="hs-0" style="left:5.5%;top:70%;width:16%;height:22%;" onclick="openPuzzle(0)">
+      <div class="hotspot-glow"></div>
+      <div class="tooltip">📦 Μαγικό Μπαούλο</div>
+      <div class="solved-badge">✅</div>
+    </div>
+    <!-- 2: Scroll -->
+    <div class="hotspot" id="hs-1" style="left:37%;top:74%;width:14%;height:18%;" onclick="openPuzzle(1)">
+      <div class="hotspot-glow"></div>
+      <div class="tooltip">📜 Αρχαίος Κύλινδρος</div>
+      <div class="solved-badge">✅</div>
+    </div>
+    <!-- 3: Cauldron -->
+    <div class="hotspot" id="hs-2" style="left:53%;top:72%;width:13%;height:20%;" onclick="openPuzzle(2)">
+      <div class="hotspot-glow"></div>
+      <div class="tooltip">🧪 Καζάνι του Μάγου</div>
+      <div class="solved-badge">✅</div>
+    </div>
+    <!-- 4: Bookshelf -->
+    <div class="hotspot" id="hs-3" style="left:66%;top:30%;width:22%;height:44%;" onclick="openPuzzle(3)">
+      <div class="hotspot-glow"></div>
+      <div class="tooltip">📚 Μυστική Βιβλιοθήκη</div>
+      <div class="solved-badge">✅</div>
+    </div>
+    <!-- 5: Mirror -->
+    <div class="hotspot" id="hs-4" style="left:77%;top:50%;width:16%;height:34%;" onclick="openPuzzle(4)">
+      <div class="hotspot-glow"></div>
+      <div class="tooltip">🪞 Μαγικός Καθρέφτης</div>
+      <div class="solved-badge">✅</div>
+    </div>
+  </div>
+
+  <!-- status text -->
+  <div style="text-align:center; margin-top:12px; font-size:14px; color:var(--smoke); font-style:italic;" id="status-text">
+    ✨ Κάνε κλικ στα αντικείμενα που λάμπουν για να βρεις τα ψηφία!
+  </div>
+</div>
+
+<!-- ========== CODE SCREEN ========== -->
+<div id="code-screen">
+  <h2>🔐 Η Πύλη της Απόδρασης</h2>
+  <p style="color:var(--smoke); font-style:italic; margin-bottom:8px;">Μάζεψες και τα 5 ψηφία! Σχημάτισε τον κωδικό:</p>
+  <div class="digits-collected" id="digits-collected"></div>
+  <div class="lock-wrap">
+    <p>Πληκτρολόγησε τον 5ψήφιο κωδικό:</p>
+    <input type="text" class="lock-input" id="lock-input" maxlength="5" placeholder="_ _ _ _ _" oninput="checkLock()" autocomplete="off">
+    <div class="lock-feedback" id="lock-feedback"></div>
+  </div>
+</div>
+
+<!-- ========== VICTORY ========== -->
+<div id="victory">
+  <span class="trophy">🏆</span>
+  <h2>Η Απόδραση Έγινε!</h2>
+  <div class="v-story">Νίκησες τον μάγο Αλγόριθμο! Τα μαθηματικά σου έσπασαν κάθε μαγική κλειδαριά. Η πύλη του κάστρου άνοιξε διάπλατα — είσαι ελεύθερος!</div>
+  <div class="score-box">
+    <div class="score-lbl">ΧΡΟΝΟΣ</div>
+    <div class="score-val" id="final-time">--:--</div>
+  </div>
+  <div class="summary" id="summary">
+    <h3>✦ ΟΙ ΕΞΙΣΩΣΕΙΣ ΣΟΥ ✦</h3>
+  </div>
+  <button class="btn" onclick="restartGame()">↺ Παίξε Ξανά</button>
+</div>
+
+<!-- ========== MODAL ========== -->
+<div class="modal-bg" id="modal-bg" onclick="closePuzzleOutside(event)">
+  <div class="modal" id="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-icon" id="m-icon"></div>
+    <div class="modal-room-num" id="m-num"></div>
+    <div class="modal-room-name" id="m-name"></div>
+    <div class="modal-story" id="m-story"></div>
+    <div class="modal-puzzle-label">✦ Η ΕΞΙΣΩΣΗ ✦</div>
+    <div class="modal-equation" id="m-eq"></div>
+    <div class="input-row">
+      <span class="input-label">χ =</span>
+      <input type="number" class="ans-input" id="m-input" placeholder="?" autocomplete="off" oninput="checkModalAnswer()">
+    </div>
+    <div class="modal-feedback" id="m-feedback"></div>
+    <div class="hint-wrap">
+      <button class="hint-btn" onclick="showModalHint()">💡 Υπόδειξη</button>
+      <div class="hint-text" id="m-hint"></div>
+    </div>
+    <div class="digit-reveal" id="digit-reveal">
+      <p>🔑 Κέρδισες το ψηφίο:</p>
+      <div class="digit-big" id="digit-big"></div>
+    </div>
+    <div class="continue-btn-wrap" id="m-continue">
+      <button class="btn" style="font-size:12px;padding:10px 28px;letter-spacing:2px;" onclick="closeModal()">Κλείσιμο →</button>
+    </div>
+  </div>
+</div>
+
+<footer>© myspiderwebsite | Christina Papadimitriou</footer>
+
+<script>
+// ===== DATA =====
+const PUZZLES = [
+  {
+    id: 0,
+    icon: '📦',
+    name: 'Μαγικό Μπαούλο',
+    story: 'Το μπαούλο έχει ένα συνδυασμό κλειδαριάς με εξίσωση χαραγμένη στο ξύλο. Βρες το χ για να ανοίξει!',
+    eq: 'χ + 14 = 31',
+    answer: 17,
+    hint: 'Το χ είναι άγνωστο προσθετέο. Αφαίρεσε το γνωστό προσθετέο από το άθροισμα: 31 − 14 = ?',
+    type: 'άγνωστο προσθετέο'
+  },
+  {
+    id: 1,
+    icon: '📜',
+    name: 'Αρχαίος Κύλινδρος',
+    story: 'Ο κύλινδρος περιέχει κρυπτογραφημένο μήνυμα. Μόνο η σωστή λύση της εξίσωσης αποκαλύπτει το μυστικό ψηφίο.',
+    eq: '52 − χ = 29',
+    answer: 23,
+    hint: 'Το χ είναι άγνωστο μειωτέο. Μειωτέο = μειονέος − διαφορά: 52 − 29 = ?',
+    type: 'άγνωστο μειωτέο'
+  },
+  {
+    id: 2,
+    icon: '🧪',
+    name: 'Καζάνι του Μάγου',
+    story: 'Στον πάτο του καζανιού φωσφορίζει μια εξίσωση. Ρίξε τη σωστή απάντηση στο βρασμό!',
+    eq: 'χ × 6 = 78',
+    answer: 13,
+    hint: 'Το χ είναι άγνωστος παράγοντας. Παράγοντας = γινόμενο ÷ γνωστό παράγοντα: 78 ÷ 6 = ?',
+    type: 'άγνωστος παράγοντας'
+  },
+  {
+    id: 3,
+    icon: '📚',
+    name: 'Μυστική Βιβλιοθήκη',
+    story: 'Ένα βιβλίο πέφτει μόνο του από το ράφι. Μέσα υπάρχει μια εξίσωση — λύσε την για να βρεις το κρυμμένο ψηφίο!',
+    eq: 'χ ÷ 4 = 19',
+    answer: 76,
+    hint: 'Το χ είναι άγνωστο διαιρετέο. Διαιρετέο = πηλίκο × διαιρέτης: 19 × 4 = ?',
+    type: 'άγνωστο διαιρετέο'
+  },
+  {
+    id: 4,
+    icon: '🪞',
+    name: 'Μαγικός Καθρέφτης',
+    story: 'Το πρόσωπο στον καθρέφτη ψιθυρίζει μια τελευταία εξίσωση. Λύσε την — και η πόρτα θα ανοίξει!',
+    eq: '84 ÷ χ = 7',
+    answer: 12,
+    hint: 'Το χ είναι άγνωστος διαιρέτης. Διαιρέτης = διαιρετέο ÷ πηλίκο: 84 ÷ 7 = ?',
+    type: 'άγνωστος διαιρέτης'
+  }
+];
+// Digits (units): 7, 3, 3, 6, 2 → code = "73362"
+
+// ===== STATE =====
+let solved = [false,false,false,false,false];
+let collectedDigits = [null,null,null,null,null];
+let currentPuzzle = -1;
+let hintCount = 0;
+let startTime = null;
+let timerInterval = null;
+let puzzleSolved = false;
+
+// ===== START =====
+function startGame() {
+  document.getElementById('intro').style.display = 'none';
+  document.getElementById('game').style.display = 'block';
+  buildDots();
+  startTime = Date.now();
+  timerInterval = setInterval(updateTimer, 1000);
+}
+
+function buildDots() {
+  const row = document.getElementById('dots-row');
+  row.innerHTML = '';
+  PUZZLES.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot current';
+    d.id = 'dot-' + i;
+    d.innerHTML = `<span class="dot-label">${p.icon}</span>`;
+    row.appendChild(d);
+  });
+  updateDots();
+}
+
+function updateDots() {
+  PUZZLES.forEach((_, i) => {
+    const d = document.getElementById('dot-' + i);
+    d.className = 'dot' + (solved[i] ? ' solved' : ' current');
+  });
+}
+
+function updateTimer() {
+  const elapsed = Math.floor((Date.now() - startTime) / 1000);
+  const m = String(Math.floor(elapsed / 60)).padStart(2,'0');
+  const s = String(elapsed % 60).padStart(2,'0');
+  const el = document.getElementById('timer');
+  el.textContent = '⏱ ' + m + ':' + s;
+}
+
+// ===== OPEN PUZZLE =====
+function openPuzzle(idx) {
+  if (solved[idx]) return;
+  currentPuzzle = idx;
+  puzzleSolved = false;
+  const p = PUZZLES[idx];
+
+  document.getElementById('m-icon').textContent = p.icon;
+  document.getElementById('m-num').textContent = 'ΑΝΤΙΚΕΙΜΕΝΟ ' + (idx+1) + ' / 5';
+  document.getElementById('m-name').textContent = p.name;
+  document.getElementById('m-story').textContent = p.story;
+  document.getElementById('m-eq').textContent = p.eq;
+  document.getElementById('m-hint').textContent = p.hint;
+  document.getElementById('m-hint').style.display = 'none';
+  document.getElementById('m-feedback').textContent = '';
+  document.getElementById('m-feedback').className = 'modal-feedback';
+  document.getElementById('digit-reveal').style.display = 'none';
+  document.getElementById('m-continue').style.display = 'none';
+
+  const inp = document.getElementById('m-input');
+  inp.value = '';
+  inp.className = 'ans-input';
+  inp.disabled = false;
+
+  document.getElementById('modal-bg').classList.add('open');
+  setTimeout(() => inp.focus(), 100);
+}
+
+function closeModal() {
+  document.getElementById('modal-bg').classList.remove('open');
+  currentPuzzle = -1;
+
+  // Check if all solved
+  if (solved.every(Boolean)) {
+    setTimeout(showCodeScreen, 400);
+  }
+}
+
+function closePuzzleOutside(e) {
+  if (e.target === document.getElementById('modal-bg')) closeModal();
+}
+
+// ===== CHECK ANSWER =====
+function checkModalAnswer() {
+  if (puzzleSolved) return;
+  const inp = document.getElementById('m-input');
+  const val = parseInt(inp.value);
+  if (isNaN(val)) return;
+
+  const p = PUZZLES[currentPuzzle];
+  if (val === p.answer) {
+    puzzleSolved = true;
+    inp.className = 'ans-input correct';
+    inp.disabled = true;
+
+    const digit = p.answer % 10;
+    solved[currentPuzzle] = true;
+    collectedDigits[currentPuzzle] = digit;
+
+    const fb = document.getElementById('m-feedback');
+    fb.textContent = '✓ Σωστό! χ = ' + p.answer;
+    fb.className = 'modal-feedback ok';
+
+    document.getElementById('digit-big').textContent = digit;
+    document.getElementById('digit-reveal').style.display = 'block';
+    document.getElementById('m-continue').style.display = 'block';
+
+    // Mark hotspot solved
+    const hs = document.getElementById('hs-' + currentPuzzle);
+    hs.classList.add('solved-hs');
+
+    // Burst
+    burst();
+    updateDots();
+    updateStatusText();
+  } else {
+    const fb = document.getElementById('m-feedback');
+    fb.textContent = '✗ Δοκίμασε ξανά…';
+    fb.className = 'modal-feedback no';
+    inp.className = 'ans-input wrong';
+    setTimeout(() => { if (!puzzleSolved) inp.className = 'ans-input'; }, 500);
+  }
+}
+
+function showModalHint() {
+  const ht = document.getElementById('m-hint');
+  if (ht.style.display === 'none') {
+    ht.style.display = 'block';
+    hintCount++;
+    document.getElementById('hints-count').textContent = '💡 ' + hintCount;
+  }
+}
+
+function updateStatusText() {
+  const done = solved.filter(Boolean).length;
+  const st = document.getElementById('status-text');
+  if (done === 5) {
+    st.textContent = '🎉 Έλυσες όλες τις εξισώσεις!';
+  } else {
+    st.textContent = `✨ Βρήκες ${done}/5 ψηφία — συνέχισε!`;
+  }
+}
+
+// ===== CODE SCREEN =====
+function showCodeScreen() {
+  document.getElementById('game').style.display = 'none';
+  clearInterval(timerInterval);
+
+  const wrap = document.getElementById('digits-collected');
+  wrap.innerHTML = '';
+  collectedDigits.forEach((d, i) => {
+    const box = document.createElement('div');
+    box.className = 'digit-box' + (d === null ? ' empty' : '');
+    box.textContent = d !== null ? d : '?';
+    wrap.appendChild(box);
+  });
+
+  document.getElementById('code-screen').style.display = 'block';
+  setTimeout(() => document.getElementById('lock-input').focus(), 200);
+}
+
+function checkLock() {
+  const val = document.getElementById('lock-input').value.trim();
+  const code = collectedDigits.join('');
+  const fb = document.getElementById('lock-feedback');
+  if (val.length < 5) { fb.textContent = ''; return; }
+  if (val === code) {
+    fb.className = 'lock-feedback ok';
+    fb.textContent = '✓ Σωστός κωδικός! Η πύλη ανοίγει…';
+    setTimeout(showVictory, 1200);
+  } else {
+    fb.className = 'lock-feedback no';
+    fb.textContent = '✗ Λάθος. Κοίτα τα ψηφία που μάζεψες!';
+  }
+}
+
+// ===== VICTORY =====
+function showVictory() {
+  document.getElementById('code-screen').style.display = 'none';
+  const elapsed = Math.floor((Date.now() - startTime) / 1000);
+  const m = String(Math.floor(elapsed / 60)).padStart(2,'0');
+  const s = String(elapsed % 60).padStart(2,'0');
+  document.getElementById('final-time').textContent = m + ':' + s;
+
+  const sum = document.getElementById('summary');
+  sum.innerHTML = '<h3>✦ ΟΙ ΕΞΙΣΩΣΕΙΣ ΣΟΥ ✦</h3>';
+  PUZZLES.forEach(p => {
+    const digit = p.answer % 10;
+    const row = document.createElement('div');
+    row.className = 'sum-row';
+    row.innerHTML = `
+      <span class="sum-eq">${p.eq}</span>
+      <span>→</span>
+      <span class="sum-ans">χ = ${p.answer}</span>
+      <span class="sum-type">(${p.type})</span>
+      <span class="sum-digit">${digit}</span>
+    `;
+    sum.appendChild(row);
+  });
+
+  document.getElementById('victory').style.display = 'block';
+}
+
+function restartGame() {
+  location.reload();
+}
+
+// ===== PARTICLES =====
+function burst() {
+  const modal = document.getElementById('modal');
+  const rect = modal.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  ['✨','⭐','🌟','💛','🔑','✦'].forEach((e, i) => {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.textContent = e;
+    const angle = (i / 6) * 2 * Math.PI;
+    const dist = 80 + Math.random() * 50;
+    p.style.cssText = `left:${cx}px;top:${cy}px;--dx:${Math.cos(angle)*dist}px;--dy:${Math.sin(angle)*dist}px`;
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 1000);
+  });
+}
+
+// Enter key
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModal();
+});
+</script>
+</body>
+</html>
